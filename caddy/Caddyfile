@@ -70,3 +70,7 @@ firefly-importer.{$DOMAIN} {
 {$DOMAIN} {
     reverse_proxy homarr:7575
 }
+
+backrest.{$DOMAIN} {
+    reverse_proxy host.docker.internal:9898
+}
