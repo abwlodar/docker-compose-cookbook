@@ -7,7 +7,7 @@
 services:
   archicord:
     build:
-      context: https://github.com/abwlodar/archicord.git#9db1cee95fd652f468b1825bbec87ac8d5442bdb
+      context: https://github.com/abwlodar/archicord.git#245c9d08bbfd680e97e8642ee381462e44cceadb
     image: archicord:local
     container_name: archicord
     hostname: archicord
@@ -18,6 +18,8 @@ services:
     user: "0:0"
     environment:
       - TZ=${TZ}
+      # discord user ids allowed to use the bot commands; also editable in admin -> settings
+      - ARCHICORD_ADMINS=${ARCHICORD_ADMINS:-}
     volumes:
       # create_host_path: false so a missing /mnt/sdb1 fails loudly instead of
       # quietly filling the system disk
