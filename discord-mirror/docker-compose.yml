@@ -1,0 +1,206 @@
+# discord data mirror: a bot that copies a server's messages and attachments
+# into postgres + local files, with a read-only web dashboard.
+# github.com/JerrettDavis/DiscordDataMirror
+#
+# attachments live on /mnt/sdb1 (ATTACHMENTS_DIR in .env), postgres stays in ./db
+#
+# attachment dedup, two layers:
+#  1. the app itself: every attachment is sha-256 hashed while it downloads;
+#     if an identical file is already on disk the new copy is deleted and the
+#     db row points at the existing file. 1000 reposts of the same image = one
+#     file + 1000 rows. on by default, set explicitly below so it cannot drift.
+#  2. dedup (below): a nightly rdfind pass that hardlinks any byte-identical
+#     files left over (two downloads racing, files from before a reset). every
+#     path the db knows stays valid: a hardlink is the same file under two names.
+# neither catches an image that was re-encoded (screenshot of a screenshot,
+# different jpeg quality): that is a different file, byte for byte.
+#
+# built from source, from the fork github.com/abwlodar/DiscordDataMirror
+# (pinned commit below), not the upstream images: those ship the .net 10
+# preview 7 runtime and do not start. the fork fixes attachment downloads,
+# dead dashboard buttons, a history sync that slowed to a crawl and restarted
+# from scratch, cdn-only attachments/avatars, case-sensitive search, and adds
+# MIRROR_CHANNELS/MIRROR_PRIORITY, a user profile popout with avatar and
+# nickname history, and an optional daily report (see .env). its readme lists
+# the changes. to update: change the commit, docker compose build && up -d.
+# migrations run on bot start. wud cannot watch a local build.
+x-build: &build
+  context: https://github.com/abwlodar/DiscordDataMirror.git#88099efb26ff2a17d889642c8ed61ae26936f629
+  dockerfile_inline: |
+    FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+    WORKDIR /src
+    COPY . .
+    RUN dotnet publish src/DiscordDataMirror.Bot -c Release -o /out/bot \
+     && dotnet publish src/DiscordDataMirror.Dashboard -c Release -o /out/dashboard
+    FROM mcr.microsoft.com/dotnet/aspnet:10.0
+    COPY --from=build /out /app
+    ENV ASPNETCORE_URLS=http://+:8080 DOTNET_RUNNING_IN_CONTAINER=true
+
+services:
+  discord-mirror-db:
+    image: postgres:17-alpine
+    container_name: discord-mirror-db
+    hostname: discord-mirror-db
+    restart: unless-stopped
+    labels:
+      # database: let wud report updates but never apply them
+      - wud.watch=false
+    env_file: .env
+    environment:
+      - POSTGRES_USER=discordmirror
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=discorddatamirror
+    volumes:
+      - ./db:/var/lib/postgresql/data
+
+  discord-mirror-bot:
+    image: discord-mirror:local
+    build: *build
+    working_dir: /app/bot
+    entrypoint: ["dotnet", "DiscordDataMirror.Bot.dll"]
+    labels:
+      - wud.watch=false
+    container_name: discord-mirror-bot
+    hostname: discord-mirror-bot
+    restart: unless-stopped
+    env_file: .env
+    # .net images default to uid 1654, which under rootless docker lands in the
+    # subuid range and cannot write ./attachments. container root = host user
+    user: "0:0"
+    environment:
+      - ConnectionStrings__discorddatamirror=Host=discord-mirror-db;Port=5432;Username=discordmirror;Password=${POSTGRES_PASSWORD};Database=discorddatamirror
+      # absolute path, because it is stored in the db as-is and the dashboard
+      # serves files from the same path: both containers mount it identically
+      - Attachments__StoragePath=/data/attachments
+      # ef core logs every sql statement at info: thousands of lines per sync
+      - Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning
+      - Attachments__DeduplicateByHash=true
+      # the download worker wakes every 30s and takes this many pending files,
+      # one after another (never in parallel: so no two copies of the same
+      # file are in flight, which is the window where hash dedup could miss).
+      # discord cdn links expire after ~24h, so this cannot be tiny. 20 per 30s
+      # capped it at exactly 40 files/min; 200 means the worker basically
+      # downloads non-stop while there is a backlog and idles when there is not
+      - Attachments__MaxConcurrentDownloads=200
+      # the worker skips pending files above this size ("should be queued"),
+      # but nothing ever queues them: so set it to the max size, or big files
+      # are never downloaded
+      - Attachments__BackgroundDownloadThreshold=${ATTACHMENT_MAX_BYTES}
+      - Attachments__MaxFileSizeBytes=${ATTACHMENT_MAX_BYTES}
+      - services__dashboard__http__0=http://discord-mirror:8080
+      - Discord__Token=${DISCORD_TOKEN}
+      # which channels to archive, and how far back (see .env)
+      - MIRROR_CHANNELS=${MIRROR_CHANNELS}
+      - MIRROR_PRIORITY=${MIRROR_PRIORITY}
+      # daily archive report to this channel, empty = off (see .env)
+      - Report__ChannelId=${REPORT_CHANNEL_ID}
+      - Sync__MaxHistoricalMessages=${MIRROR_HISTORY_LIMIT}
+    volumes:
+      # on the big disk (ATTACHMENTS_DIR in .env). create_host_path: false so
+      # that if the disk is not mounted (fstab has nofail) the container fails
+      # to start instead of quietly filling the system disk
+      - type: bind
+        source: ${ATTACHMENTS_DIR}
+        target: /data/attachments
+        read_only: false
+        bind:
+          create_host_path: false
+    depends_on:
+      - discord-mirror-db
+      - discord-mirror
+
+  # the web ui. no login of its own, lan only (see the caddyfile)
+  discord-mirror:
+    image: discord-mirror:local
+    build: *build
+    working_dir: /app/dashboard
+    entrypoint: ["dotnet", "DiscordDataMirror.Dashboard.dll"]
+    labels:
+      - wud.watch=false
+    container_name: discord-mirror
+    hostname: discord-mirror
+    restart: unless-stopped
+    env_file: .env
+    user: "0:0"
+    environment:
+      - ConnectionStrings__discorddatamirror=Host=discord-mirror-db;Port=5432;Username=discordmirror;Password=${POSTGRES_PASSWORD};Database=discorddatamirror
+      - Attachments__StoragePath=/data/attachments
+      - Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning
+      # the live-updates connection is opened by the server itself (blazor
+      # server). left alone it dials the public url, goes back through caddy
+      # and gets 401 from the basic auth, so point it at itself
+      - SYNC_HUB_URL=http://localhost:8080/hubs/sync
+    volumes:
+      # on the big disk (ATTACHMENTS_DIR in .env). create_host_path: false so
+      # that if the disk is not mounted (fstab has nofail) the container fails
+      # to start instead of quietly filling the system disk
+      - type: bind
+        source: ${ATTACHMENTS_DIR}
+        target: /data/attachments
+        read_only: true
+        bind:
+          create_host_path: false
+    expose:
+      - "8080"
+    depends_on:
+      - discord-mirror-db
+
+  # layer 2 dedup, see the top of this file. sleeps all day, wakes at 04:30
+  dedup:
+    image: alpine:3.22
+    container_name: discord-mirror-dedup
+    hostname: discord-mirror-dedup
+    restart: unless-stopped
+    env_file: .env
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache rdfind >/dev/null
+        echo '30 4 * * * rdfind -makehardlinks true -outputname /tmp/rdfind.txt /data/attachments' | crontab -
+        exec crond -f -l 6
+    volumes:
+      # on the big disk (ATTACHMENTS_DIR in .env). create_host_path: false so
+      # that if the disk is not mounted (fstab has nofail) the container fails
+      # to start instead of quietly filling the system disk
+      - type: bind
+        source: ${ATTACHMENTS_DIR}
+        target: /data/attachments
+        read_only: false
+        bind:
+          create_host_path: false
+
+  # user-account mirror (selfbot/ in the fork) for servers where the bot cannot
+  # be added. servers and channels are picked on the dashboard's user mirror
+  # page. against discord's tos, the account can get banned: use a dedicated
+  # one. without SELF_TOKEN in .env it idles and the page says so
+  discord-mirror-self:
+    image: discord-mirror-self:local
+    build:
+      context: https://github.com/abwlodar/DiscordDataMirror.git#88099efb26ff2a17d889642c8ed61ae26936f629:selfbot
+    labels:
+      - wud.watch=false
+    container_name: discord-mirror-self
+    hostname: discord-mirror-self
+    restart: unless-stopped
+    user: "0:0"
+    environment:
+      - TZ=${TZ}
+      - SELF_TOKEN=${SELF_TOKEN}
+      - DATABASE_URL=postgresql://discordmirror:${POSTGRES_PASSWORD}@discord-mirror-db:5432/discorddatamirror
+      - ATTACHMENTS_PATH=/data/attachments
+      - ATTACHMENT_MAX_BYTES=${ATTACHMENT_MAX_BYTES}
+    volumes:
+      - type: bind
+        source: ${ATTACHMENTS_DIR}
+        target: /data/attachments
+        read_only: false
+        bind:
+          create_host_path: false
+    depends_on:
+      - discord-mirror-db
+
+networks:
+  default:
+    name: $DOCKER_MY_NETWORK
+    external: true

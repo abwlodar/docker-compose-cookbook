@@ -1,76 +1,100 @@
 {
-    acme_dns cloudflare {$CLOUDFLARE_API_TOKEN}
+	acme_dns cloudflare {$CLOUDFLARE_API_TOKEN}
 }
 
 files.{$DOMAIN} {
-    root * /mnt/data
-    basic_auth /* {
-        {$CADDY_BASIC_AUTH_USER} {$CADDY_BASIC_AUTH_HASH}
-    }
-    encode gzip
-    file_server /* browse
+	root * /mnt/data
+	basic_auth /* {
+		{$CADDY_BASIC_AUTH_USER} {$CADDY_BASIC_AUTH_HASH}
+	}
+	encode gzip
+	file_server /* browse
 }
 
 tv.{$DOMAIN} {
-    reverse_proxy jellyfin:8096
+	reverse_proxy jellyfin:8096
 }
 
 sonarr.{$DOMAIN} {
-    reverse_proxy sonarr:8989
+	reverse_proxy sonarr:8989
 }
 
 qb.{$DOMAIN} {
-    reverse_proxy qbittorrent:8080
+	reverse_proxy qbittorrent:8080
 }
 
 prowlarr.{$DOMAIN} {
-    reverse_proxy prowlarr:9696
+	reverse_proxy prowlarr:9696
 }
 
 immich.{$DOMAIN} {
-    reverse_proxy immich_server:2283
+	reverse_proxy immich_server:2283
 }
 
 radarr.{$DOMAIN} {
-    reverse_proxy radarr:7878
+	reverse_proxy radarr:7878
 }
 
 tubearchivist.{$DOMAIN} {
-    reverse_proxy tubearchivist:8000
+	reverse_proxy tubearchivist:8000
 }
 
 kopia.{$DOMAIN} {
-    reverse_proxy kopia:51515
-}
-
-backrest.{$DOMAIN} {
-    reverse_proxy backrest:9898
+	reverse_proxy kopia:51515
 }
 
 medichaser.{$DOMAIN} {
-    reverse_proxy medichaser:7681
+	reverse_proxy medichaser:7681
 }
 
 homebox.{$DOMAIN} {
-    reverse_proxy homebox:7745
+	reverse_proxy homebox:7745
 }
 
 qbitwebui.{$DOMAIN} {
-    reverse_proxy qbitwebui:3000
+	reverse_proxy qbitwebui:3000
 }
 
-firefly.{$DOMAIN} {
-    reverse_proxy firefly:8080
+pdf.{$DOMAIN} {
+	reverse_proxy stirling-pdf:8080
 }
 
-firefly-importer.{$DOMAIN} {
-    reverse_proxy firefly-importer:8080
+finance.{$DOMAIN} {
+	reverse_proxy finanse:8000
+}
+
+crm.{$DOMAIN} {
+	reverse_proxy monica:80
 }
 
 {$DOMAIN} {
-    reverse_proxy homarr:7575
+	reverse_proxy homarr:7575
 }
 
 backrest.{$DOMAIN} {
-    reverse_proxy host.docker.internal:9898
+	reverse_proxy host.docker.internal:9898
+}
+
+wud.{$DOMAIN} {
+	reverse_proxy wud:3000
+}
+
+apart.{$DOMAIN} {
+	reverse_proxy apart-finder:8080
+}
+
+grafana.{$DOMAIN} {
+	reverse_proxy grafana:3000
+}
+
+prometheus.{$DOMAIN} {
+	basic_auth /* {
+		{$CADDY_BASIC_AUTH_USER} {$CADDY_BASIC_AUTH_HASH}
+	}
+	reverse_proxy prometheus:9090
+}
+
+# lan only (the record points at 10.0.0.2), so no basic auth for now
+discord.{$DOMAIN} {
+	reverse_proxy discord-mirror:8080
 }
