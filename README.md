@@ -22,7 +22,8 @@ all services share a single external docker network (configured via `DOCKER_MY_N
 | caddy | reverse proxy + tls |
 | cloudflared | cloudflare tunnel |
 | dashdot | server dashboard |
-| discord-mirror | discord server archive (messages + deduplicated attachments) |
+| archicord | discord archive: messages, threads, files (deduplicated), members, dms; web ui + admin |
+| discord-mirror | archicord v1, stopped since 2026-12-01 (replaced by archicord, data kept) |
 | firefly | personal finance manager |
 | homarr | home page |
 | homebox | inventory management |

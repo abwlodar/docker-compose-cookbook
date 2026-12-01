@@ -15,7 +15,7 @@
 # neither catches an image that was re-encoded (screenshot of a screenshot,
 # different jpeg quality): that is a different file, byte for byte.
 #
-# built from source, from the fork github.com/abwlodar/archicord
+# built from source, from the fork github.com/abwlodar/archicord-legacy (v1, being replaced by archicord v2)
 # (pinned commit below), not the upstream images: those ship the .net 10
 # preview 7 runtime and do not start. the fork fixes attachment downloads,
 # dead dashboard buttons, a history sync that slowed to a crawl and restarted
@@ -25,7 +25,7 @@
 # the changes. to update: change the commit, docker compose build && up -d.
 # migrations run on bot start. wud cannot watch a local build.
 x-build: &build
-  context: https://github.com/abwlodar/archicord.git#60f4bb52d15980b1334b026aaf72296abca1b8e1
+  context: https://github.com/abwlodar/archicord-legacy.git#60f4bb52d15980b1334b026aaf72296abca1b8e1
   dockerfile_inline: |
     FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
     WORKDIR /src
@@ -109,12 +109,11 @@ services:
       - discord-mirror-db
       - discord-mirror
 
-  # the web ui. no login of its own, lan only (see the caddyfile)
+  # the web ui (FastAPI + React/Tailwind from branch ui-kiss). no login of its own, lan only (see the caddyfile)
   discord-mirror:
-    image: discord-mirror:local
-    build: *build
-    working_dir: /app/dashboard
-    entrypoint: ["dotnet", "DiscordDataMirror.Dashboard.dll"]
+    image: archicord-web:local
+    build:
+      context: https://github.com/abwlodar/archicord-legacy.git#2b7d7ba9e98b91b8d2db05bc7e7b36a7a5090fd4:web
     labels:
       - wud.watch=false
     container_name: discord-mirror
@@ -123,13 +122,8 @@ services:
     env_file: .env
     user: "0:0"
     environment:
-      - ConnectionStrings__discorddatamirror=Host=discord-mirror-db;Port=5432;Username=discordmirror;Password=${POSTGRES_PASSWORD};Database=discorddatamirror
-      - Attachments__StoragePath=/data/attachments
-      - Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning
-      # the live-updates connection is opened by the server itself (blazor
-      # server). left alone it dials the public url, goes back through caddy
-      # and gets 401 from the basic auth, so point it at itself
-      - SYNC_HUB_URL=http://localhost:8080/hubs/sync
+      - DATABASE_URL=postgresql://discordmirror:${POSTGRES_PASSWORD}@discord-mirror-db:5432/discorddatamirror
+      - ATTACHMENTS_PATH=/data/attachments
     volumes:
       # on the big disk (ATTACHMENTS_DIR in .env). create_host_path: false so
       # that if the disk is not mounted (fstab has nofail) the container fails
@@ -177,7 +171,7 @@ services:
   discord-mirror-self:
     image: discord-mirror-self:local
     build:
-      context: https://github.com/abwlodar/archicord.git#60f4bb52d15980b1334b026aaf72296abca1b8e1:selfbot
+      context: https://github.com/abwlodar/archicord-legacy.git#60f4bb52d15980b1334b026aaf72296abca1b8e1:selfbot
     labels:
       - wud.watch=false
     container_name: discord-mirror-self

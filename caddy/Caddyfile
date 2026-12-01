@@ -96,5 +96,5 @@ prometheus.{$DOMAIN} {
 
 # lan only (the record points at 10.0.0.2), so no basic auth for now
 discord.{$DOMAIN} {
-	reverse_proxy discord-mirror:8080
+	reverse_proxy archicord:8080
 }

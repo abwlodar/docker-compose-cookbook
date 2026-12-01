@@ -1,0 +1,35 @@
+# archicord v2 (github.com/abwlodar/archicord): discord archive in one container.
+# web ui at discord.{$DOMAIN} (browse at /, manage accounts and selections at /admin)
+# plus syncing of every account added there. everything is in /mnt/sdb1/archicord:
+# archicord.db (sqlite) and blobs/ (every file once, by sha-256). replaces
+# ../discord-mirror (archicord v1), whose data was imported once into this dir.
+# update: change the commit below, docker compose build && docker compose up -d
+services:
+  archicord:
+    build:
+      context: https://github.com/abwlodar/archicord.git#9db1cee95fd652f468b1825bbec87ac8d5442bdb
+    image: archicord:local
+    container_name: archicord
+    hostname: archicord
+    restart: unless-stopped
+    labels:
+      - wud.watch=false
+    # rootless docker: container root is the host user, who owns /mnt/sdb1/archicord
+    user: "0:0"
+    environment:
+      - TZ=${TZ}
+    volumes:
+      # create_host_path: false so a missing /mnt/sdb1 fails loudly instead of
+      # quietly filling the system disk
+      - type: bind
+        source: /mnt/sdb1/archicord
+        target: /data
+        bind:
+          create_host_path: false
+    expose:
+      - "8080"
+
+networks:
+  default:
+    name: $DOCKER_MY_NETWORK
+    external: true
