@@ -10,4 +10,24 @@
 !**/.env.example
 !**/Caddyfile
 !*.sh
-!README.md
+# anchored to the repo root: an unanchored "README.md" matches at any
+# depth and would drag in bundled readmes from service data dirs
+# (grafana-data/plugins/*/README.md, etc.)
+!/README.md
+
+# grafana provisions dashboards from json, which the deny-all rule drops.
+# anchored to one directory so no other service's app-data json leaks in
+!monitoring/grafana-dashboards/*.json
+
+# claude code project notes, local only (already covered by the deny-all
+# above: spelled out so it is obvious this is deliberate)
+CLAUDE.md
+
+# private project, kept out of this repo entirely
+apart-finder/
+
+# app data and config dirs mounted into containers: their *.yml/*.sh files
+# would otherwise match the allowlist above (prowlarr ships thousands)
+*/*-config/
+*/*-data/
+*/*-appdata/
