@@ -39,6 +39,7 @@ all services share a single external docker network (configured via `DOCKER_MY_N
 | rest-server | restic backend for laptops (backed up by backrest) |
 | slskd | soulseek client |
 | sonarr | tv management |
+| stirling-pdf | pdf tools |
 | streamyfin-optimized-server | streamyfin transcoding |
 | tubearchivist | youtube archiver |
 | wud | container update monitoring + auto-updates |

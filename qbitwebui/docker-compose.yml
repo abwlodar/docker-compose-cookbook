@@ -7,6 +7,7 @@ services:
     env_file: .env
     environment:
       - ENCRYPTION_KEY=${QBITWEBUI_ENCRYPTION_KEY}
+      - DOWNLOADS_PATH=/downloads
     volumes:
       - ./data:/data
       - /data/media/dl:/downloads:ro
