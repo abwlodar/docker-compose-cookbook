@@ -25,7 +25,7 @@
 # the changes. to update: change the commit, docker compose build && up -d.
 # migrations run on bot start. wud cannot watch a local build.
 x-build: &build
-  context: https://github.com/abwlodar/archicord.git#2e86f888b50dfcbb4bff9e4499cd060037b9ae15
+  context: https://github.com/abwlodar/archicord.git#60f4bb52d15980b1334b026aaf72296abca1b8e1
   dockerfile_inline: |
     FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
     WORKDIR /src
@@ -177,7 +177,7 @@ services:
   discord-mirror-self:
     image: discord-mirror-self:local
     build:
-      context: https://github.com/abwlodar/archicord.git#2e86f888b50dfcbb4bff9e4499cd060037b9ae15:selfbot
+      context: https://github.com/abwlodar/archicord.git#60f4bb52d15980b1334b026aaf72296abca1b8e1:selfbot
     labels:
       - wud.watch=false
     container_name: discord-mirror-self
