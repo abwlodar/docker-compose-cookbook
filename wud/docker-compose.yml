@@ -1,0 +1,22 @@
+services:
+  wud:
+    image: getwud/wud:latest
+    container_name: wud
+    hostname: wud
+    restart: unless-stopped
+    env_file: .env
+    expose:
+      - "3000"
+    volumes:
+      # rootless docker socket, read-write (wud has to pull images and recreate containers)
+      - ${DOCKER_SOCKET_PATH}:/var/run/docker.sock
+      # the stacks, mounted at the same path as on the host, so the dockercompose
+      # trigger can open the file each container points at via its
+      # com.docker.compose.project.config_files label
+      - ${DOCKER_STACKS_DIR}:${DOCKER_STACKS_DIR}
+      - ./wud-store:/store
+
+networks:
+  default:
+    name: $DOCKER_MY_NETWORK
+    external: true

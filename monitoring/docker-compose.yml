@@ -1,0 +1,106 @@
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    hostname: prometheus
+    restart: unless-stopped
+    env_file: .env
+    # rootless docker maps container uid 0 -> host uid 1000, so running as
+    # "root" is what lets the container write to the bind mount below.
+    # the image default (nobody/65534) lands in the subuid range and cannot.
+    user: "0:0"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # energy history is the point of this stack, so keep years of it. size
+      # is the backstop against a series explosion; first limit reached wins
+      - --storage.tsdb.retention.time=2y
+      - --storage.tsdb.retention.size=15GB
+      - --web.external-url=https://prometheus.${DOMAIN}
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus-data:/prometheus
+    expose:
+      - "9090"
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    # disabled to save power: the profile keeps `docker compose up -d` from
+    # starting it. run it on demand with `docker compose --profile grafana up -d`
+    profiles: ["grafana"]
+    container_name: grafana
+    hostname: grafana
+    restart: unless-stopped
+    env_file: .env
+    # same reason as prometheus: image default is uid 472
+    user: "0:0"
+    environment:
+      - GF_SERVER_ROOT_URL=https://grafana.${DOMAIN}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+    volumes:
+      - ./grafana-data:/var/lib/grafana
+      - ./grafana-provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana-provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      # dashboards live outside grafana-data so the bind mounts do not nest
+      - ./grafana-dashboards:/etc/grafana/dashboards:ro
+    expose:
+      - "3000"
+    depends_on:
+      - prometheus
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    hostname: node-exporter
+    restart: unless-stopped
+    env_file: .env
+    # host /proc and /sys entries are mostly root-owned; container uid 0 maps
+    # to the host user running the daemon, which reads more than a subuid can
+    user: "0:0"
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/user|var/lib/docker/.+|rootfs/(dev|proc|sys|run|var/lib/docker))($$|/)
+      - --no-collector.hwmon
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    expose:
+      - "9100"
+
+  # per-container metrics. this is the least reliable piece under rootless
+  # docker: see the monitoring notes in the top-level README. if it will not
+  # start or reports nothing useful, comment it out here and drop the
+  # cadvisor job from prometheus.yml; the rest of the stack is unaffected.
+  # off by default: it is also by far the largest source of metric volume,
+  # and the power history is what this stack is kept around for.
+  #cadvisor:
+  #  image: gcr.io/cadvisor/cadvisor:latest
+  #  container_name: cadvisor
+  #  hostname: cadvisor
+  #  restart: unless-stopped
+  #  env_file: .env
+  #  command:
+  #    - --docker=unix:///var/run/docker.sock
+  #    - --docker_only=true
+  #    - --housekeeping_interval=15s
+  #    - --store_container_labels=false
+  #    - --disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+  #  volumes:
+  #    - ${DOCKER_SOCK}:/var/run/docker.sock:ro
+  #    - ${DOCKER_DATA_ROOT}:/var/lib/docker:ro
+  #    - /sys:/sys:ro
+  #    - /:/rootfs:ro
+  #  expose:
+  #    - "8080"
+
+networks:
+  default:
+    name: $DOCKER_MY_NETWORK
+    external: true

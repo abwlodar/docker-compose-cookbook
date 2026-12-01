@@ -1,0 +1,16 @@
+apiVersion: 1
+
+providers:
+  # dashboards are read from files in ../grafana-dashboards, which is bind
+  # mounted at /etc/grafana/dashboards. the file is the source of truth —
+  # allowUiUpdates=false means browser edits cannot be saved over it
+  - name: local
+    orgId: 1
+    folder: ''
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false
