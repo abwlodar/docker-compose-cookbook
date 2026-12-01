@@ -7,7 +7,7 @@
 services:
   archicord:
     build:
-      context: https://github.com/abwlodar/archicord.git#245c9d08bbfd680e97e8642ee381462e44cceadb
+      context: https://github.com/abwlodar/archicord.git#71b312d482d55763a883d6065aac760e9a7479e7
     image: archicord:local
     container_name: archicord
     hostname: archicord
