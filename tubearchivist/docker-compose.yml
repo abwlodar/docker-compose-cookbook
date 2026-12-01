@@ -1,7 +1,11 @@
 services:
   tubearchivist:
-    image: bbilly1/tubearchivist
+    image: bbilly1/tubearchivist:latest
     container_name: tubearchivist
+    labels:
+      # crash-looping on the manual v0.5.0 database migration;
+      # drop this label once that is done
+      - wud.watch=false
     restart: unless-stopped
     env_file: .env
     environment:
@@ -32,6 +36,9 @@ services:
   archivist-redis:
     image: redis/redis-stack-server
     container_name: archivist-redis
+    labels:
+      # database: let wud report updates but never apply them
+      - wud.watch=false
     restart: unless-stopped
     expose:
       - "6379"
@@ -43,6 +50,9 @@ services:
   archivist-es:
     image: bbilly1/tubearchivist-es
     container_name: archivist-es
+    labels:
+      # database: let wud report updates but never apply them
+      - wud.watch=false
     restart: unless-stopped
     env_file: .env
     environment:

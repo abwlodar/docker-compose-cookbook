@@ -2,7 +2,7 @@ name: immich
 
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-server:release
     container_name: immich_server
     restart: always
     env_file: .env
@@ -22,7 +22,7 @@ services:
       disable: false
 
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-machine-learning:release
     container_name: immich_machine_learning
     restart: always
     env_file: .env
@@ -34,6 +34,9 @@ services:
   redis:
     image: docker.io/valkey/valkey:8-bookworm@sha256:fea8b3e67b15729d4bb70589eb03367bab9ad1ee89c876f54327fc7c6e618571
     container_name: immich_redis
+    labels:
+      # database: let wud report updates but never apply them
+      - wud.watch=false
     restart: always
     healthcheck:
       test: redis-cli ping || exit 1
@@ -41,6 +44,9 @@ services:
   database:
     image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
     container_name: immich_postgres
+    labels:
+      # database: let wud report updates but never apply them
+      - wud.watch=false
     restart: always
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}

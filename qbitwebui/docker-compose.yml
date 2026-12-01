@@ -1,6 +1,6 @@
 services:
   qbitwebui:
-    image: ghcr.io/maciejonos/qbitwebui:latest
+    image: ghcr.io/mkbula/qbitwebui:latest
     container_name: qbitwebui
     hostname: qbitwebui
     restart: unless-stopped
