@@ -25,7 +25,7 @@
 # the changes. to update: change the commit, docker compose build && up -d.
 # migrations run on bot start. wud cannot watch a local build.
 x-build: &build
-  context: https://github.com/abwlodar/DiscordDataMirror.git#88099efb26ff2a17d889642c8ed61ae26936f629
+  context: https://github.com/abwlodar/DiscordDataMirror.git#b73f901a8465ac4b8d9faa3c845bdc2e7eaa2b9c
   dockerfile_inline: |
     FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
     WORKDIR /src
@@ -177,7 +177,7 @@ services:
   discord-mirror-self:
     image: discord-mirror-self:local
     build:
-      context: https://github.com/abwlodar/DiscordDataMirror.git#88099efb26ff2a17d889642c8ed61ae26936f629:selfbot
+      context: https://github.com/abwlodar/DiscordDataMirror.git#b73f901a8465ac4b8d9faa3c845bdc2e7eaa2b9c:selfbot
     labels:
       - wud.watch=false
     container_name: discord-mirror-self
