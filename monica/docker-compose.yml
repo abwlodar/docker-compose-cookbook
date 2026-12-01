@@ -1,0 +1,35 @@
+services:
+  monica:
+    image: monica:apache
+    container_name: monica
+    hostname: monica
+    restart: always
+    env_file: .env
+    volumes:
+      - ./storage:/var/www/html/storage
+    expose:
+      - "80"
+    depends_on:
+      - monica-db
+
+  monica-db:
+    image: mariadb:lts
+    container_name: monica-db
+    labels:
+      # database: let wud report updates but never apply them
+      - wud.watch=false
+    hostname: monica-db
+    restart: always
+    env_file: .env
+    environment:
+      - MYSQL_RANDOM_ROOT_PASSWORD=yes
+      - MYSQL_DATABASE=${DB_DATABASE}
+      - MYSQL_USER=${DB_USERNAME}
+      - MYSQL_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - ./db:/var/lib/mysql
+
+networks:
+  default:
+    name: $DOCKER_MY_NETWORK
+    external: true

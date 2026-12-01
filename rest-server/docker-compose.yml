@@ -1,0 +1,31 @@
+services:
+  rest-server:
+    image: restic/rest-server:latest
+    container_name: rest-server
+    hostname: rest-server
+    restart: unless-stopped
+    environment:
+      # --private-repos: user X can only touch /X/..., so every laptop gets its
+      # own htpasswd user and cannot read or delete another machine's repo.
+      # prune/check are not done by the clients: backrest on the host runs them
+      # against the same directory as a local repo
+      - OPTIONS=--private-repos
+    # published instead of expose: laptops reach it over tailscale as
+    # http://homeserver:8000 (wireguard-encrypted, restic data is encrypted on
+    # top). going through caddy does not work away from home, *.home.sczr.us
+    # resolves to the lan ip
+    ports:
+      - 8000:8000
+    volumes:
+      # repos + .htpasswd. sdb1 is nofail, so do not let docker create an
+      # empty dir on / when the disk is missing
+      - type: bind
+        source: /mnt/sdb1/restic-repos/laptops
+        target: /data
+        bind:
+          create_host_path: false
+
+networks:
+  default:
+    name: $DOCKER_MY_NETWORK
+    external: true
